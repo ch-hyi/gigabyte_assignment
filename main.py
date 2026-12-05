@@ -13,7 +13,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Callable
 
-# 新 Kernel 下只暴露第 0 張 T4（搭配下方 split_mode=0 雙重保險）
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
 
 import chromadb

@@ -117,7 +117,7 @@ BM25 搭配硬體專有名詞 `jieba` 詞典；ChromaDB 負責中英文語意段
 
 ![safety](sec_output.png)
 
-![specification](spec.png)
+![specification](spec_output.png)
 
 ---
 

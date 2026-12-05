@@ -531,6 +531,8 @@ class AuditRecord:
     output_signals: dict[str, Any] = field(default_factory=dict)
     final_decision: str = ModerationDecision.ALLOW.value
     refusal_reason: str = ""
+    raw_answer: str = ""     #若輸出中被退回模板仍可紀錄原始回覆
+    final_answer: str = ""   #最終輸出
     metrics: dict[str, Any] = field(default_factory=dict)
 
 
@@ -552,11 +554,6 @@ class AuditLogger:
                 f"reason={record.refusal_reason or 'ok'}"
             )
 
-
-# ==============================================================================
-# PART 3: 共用工具
-# ==============================================================================
-
 def normalize_text(text: str) -> str:
     text = unicodedata.normalize("NFKC", text).lower()
     return re.sub(r"[\u200b-\u200f\ufeff]", "", text)
@@ -575,9 +572,6 @@ def encode_normalized(embed_model: Any, text: str, instruction: str | None = Non
     return vec / norm if norm > 0 else vec
 
 
-# ==============================================================================
-# PART 4: 五大可插拔安全模組
-# ==============================================================================
 
 class InputModerator:
     def __init__(self, policy: BrandPolicy, config: SafetyConfig, embed_model: Any, llm: Llama):
@@ -841,10 +835,6 @@ class OutputModerator:
         return ModerationDecision.ALLOW, "ok", signals
 
 
-# ==============================================================================
-# PART 5: 簡潔計時（TTFT / Total）+ 串流 + 峰值 VRAM 主管線
-# ==============================================================================
-
 class SafeRAGPipeline:
     def __init__(
         self,
@@ -934,6 +924,7 @@ class SafeRAGPipeline:
                     }
                     audit.final_decision = decision.value
                     audit.refusal_reason = reason
+                    audit.final_answer = answer
                     audit.metrics = metrics
                     self.history_metrics.append(metrics)
                     self._print_perf(metrics)
@@ -988,32 +979,36 @@ class SafeRAGPipeline:
             print(f"\n問題：{query}\n" + "=" * 45)
             t_first: float | None = None
             chunks: list[str] = []
-            in_think_tag = False
 
-            stream = self.llm.create_chat_completion(
-                messages=messages,
+            sys_content = messages[0]["content"]
+            user_content = messages[1]["content"].replace(" /no_think", "")
+
+            if enable_thinking:
+                prompt = (
+                    f"<|im_start|>system\n{sys_content}<|im_end|>\n"
+                    f"<|im_start|>user\n{user_content}<|im_end|>\n"
+                    f"<|im_start|>assistant\n<think>\n"
+                )
+            else:
+                # 直接預填閉合的空思考區塊，物理強制模型立刻輸出正文
+                prompt = (
+                    f"<|im_start|>system\n{sys_content}<|im_end|>\n"
+                    f"<|im_start|>user\n{user_content}<|im_end|>\n"
+                    f"<|im_start|>assistant\n<think>\n\n</think>\n\n"
+                )
+            stream = self.llm.create_completion(
+                prompt=prompt,
                 temperature=0.2,
                 max_tokens=512,
+                stop=["<|im_end|>"],
                 stream=True,
             )
             for chunk in stream:
-                delta = chunk["choices"][0]["delta"].get("content", "")
+                delta = chunk["choices"][0].get("text", "")
                 if not delta:
                     continue
-
-                if not enable_thinking:
-                    if "<think>" in delta:
-                        in_think_tag = True
-                        continue
-                    if "</think>" in delta:
-                        in_think_tag = False
-                        continue
-                    if in_think_tag:
-                        continue
-                    # 跳過 </think> 後緊跟的空白換行，等真正第一個字才開始算 TTFT
-                    if t_first is None and not delta.strip():
-                        continue
-
+                if t_first is None and not delta.strip():
+                    continue
                 if t_first is None:
                     t_first = time.perf_counter()
                 print(delta, end="", flush=True)
@@ -1021,7 +1016,6 @@ class SafeRAGPipeline:
 
             t_end = time.perf_counter()
             print("\n" + "=" * 45)
-
             raw_answer = "".join(chunks)
             final_answer = raw_answer
 
@@ -1046,10 +1040,12 @@ class SafeRAGPipeline:
 
         metrics = {
             "query": query,
-            "total_ms": round((t_end - t0) * 1000, 1),
+            "total_ms": round((t_end- t0 ) * 1000, 1),
             "ttft_ms": round(((t_first or t_end) - t0) * 1000, 1),
-            **vram_stats, 
+            **vram_stats,
         }
+        audit.raw_answer = raw_answer     # ← 補這行（方便事後追查 Output Moderation 攔了什麼）
+        audit.final_answer = final_answer
         audit.metrics = metrics
         self.history_metrics.append(metrics)
         self._print_perf(metrics)

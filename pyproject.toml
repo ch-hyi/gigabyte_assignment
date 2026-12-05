@@ -1,0 +1,62 @@
+[project]
+name = "aorus-master-16-safe-rag"
+version = "0.1.0"
+description = "AORUS MASTER 16 Hybrid RAG with Pluggable Safety & Evaluation"
+requires-python = ">=3.13,<3.14"
+
+dependencies = [
+    # 核心推論與模型下載
+    "llama-cpp-python",
+    "huggingface-hub>=0.27.0",
+
+    # 雙路檢索（向量 + BM25）
+    "chromadb>=0.6.0",
+    "jieba>=0.42.1",
+    "rank-bm25>=0.2.2",
+    "numpy>=2.0.0",
+
+    # GPU VRAM 即時監控（提供 import pynvml）
+    "nvidia-ml-py>=12.560.30",
+]
+
+[dependency-groups]
+# 評估、繪圖與 Notebook 執行環境
+eval = [
+    "pandas>=2.2.0",
+    "matplotlib>=3.9.0",
+    "ipykernel>=6.29.0",
+]
+
+[tool.uv.sources]
+# 對應目前實測通過的 Linux x86_64 + Python 3.13 + CUDA 13.0 預編譯 wheel
+llama-cpp-python = { url = "https://github.com/JamePeng/llama-cpp-python/releases/download/v0.3.38-cu130-Basic-linux-20260504/llama_cpp_python-0.3.38+cu130.basic-cp313-cp313-linux_x86_64.whl" }
+
+# ==============================================================================
+# 模型與索引設定（供程式透過標準庫 tomllib 統一讀取，uv 會自動忽略此區）
+# ==============================================================================
+[tool.rag.models.embedding]
+repo_id = "mradermacher/F2LLM-v2-1.7B-GGUF"
+filename = "F2LLM-v2-1.7B.Q4_K_M.gguf"
+backend = "LlamaEmbedding"
+pooling_type = "last"
+n_gpu_layers = 0        # 固定純 CPU，0 VRAM
+n_ctx = 2048
+task_instruction = "Given a web search query, retrieve relevant passages that answer the query"
+
+[tool.rag.models.llm]
+repo_id = "Qwen/Qwen3-4B-GGUF"
+filename = "Qwen3-4B-Q4_K_M.gguf"
+backend = "Llama"
+n_gpu_layers = -1       # 全層放 GPU 0
+main_gpu = 0
+split_mode = 0          # 單卡不切分
+n_ctx = 2048            # 壓進 4GB VRAM 建議值（原為 4096）
+n_batch = 256
+type_k = 8              # Q8_0 KV Cache
+type_v = 8
+flash_attn = true
+
+[tool.rag.storage]
+bm25_index_path = "bm25_index.pkl"
+chroma_db_path = "chroma_db_f2llm_gguf"
+collection_name = "aorus_master_16_cosine"

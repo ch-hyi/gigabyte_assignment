@@ -9,10 +9,9 @@
 
 -   **零額外安全模型顯存**：不額外載入 Guardrail 模型，三層審查完全複用既有的 CPU Embedding 與 GPU LLM。
     
--   **可模組化拆拔**：五個安全階段皆由 `SafetyConfig` 獨立開關控制，關閉後可無縫退回原生 RAG 執行 A/B 基準測試。
+-   **可模組化拆拔**：五個安全階段皆由 `SafetyConfig` 獨立開關控制，關閉後可退回無安全網 RAG 。
     
--   **物理強制關閉思考鏈**：串流生成採用 `create_completion` 預填閉合 `<think>\n\n</think>\n\n`，杜絕模型在敏感題偷跑長篇思考導致 TTFT 暴增。
-    
+
 
 ## 2. 五階段管線職責拆解
 

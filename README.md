@@ -116,6 +116,7 @@ BM25 搭配硬體專有名詞 `jieba` 詞典；ChromaDB 負責中英文語意段
 * **Tier 3 灰區裁判（17 題）**：僅 17% 流量進入 LLM 裁判（含 2 題外接相容性消歧），在準確度與延遲間取得良好平衡。
 
 ![safety](sec_output.png)
+
 ![specification](spec.png)
 
 ---

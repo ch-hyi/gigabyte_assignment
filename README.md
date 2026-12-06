@@ -1,7 +1,7 @@
 
 # AORUS MASTER 16 安全 RAG 系統架構概覽
 
-[###Kaggle Link](https://www.kaggle.com/code/richard2458/gigabyte-assignment)
+### [Kaggle Link](https://www.kaggle.com/code/richard2458/gigabyte-assignment)
 
 本系統為針對 **AORUS MASTER 16（BZH / BYH / BXH）** 設計的本地端混合式檢索問答系統，核心目標是在 **單卡 4GB VRAM 硬體預算** 下，整合**可插拔五階段內容審查與稽核管線（Pluggable Safety Middleware）**，兼顧低延遲串流體驗與企業級合規防護。
 
